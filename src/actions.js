@@ -1,20 +1,31 @@
-export function UpdateActions(self) {
-	self.setActionDefinitions({
-		sample_action: {
-			name: 'My First Action',
+module.exports.getActions = (self) => {
+	const choices = self.commands.map((c) => ({ id: c, label: c }))
+
+	return {
+		instant_command: {
+			name: 'Run UPS command',
+			description:
+				'Requires a NUT user with instcmds permission.',
 			options: [
 				{
-					id: 'num',
-					type: 'number',
-					label: 'Test',
-					default: 5,
-					min: 0,
-					max: 100,
+					type: 'dropdown',
+					id: 'command',
+					label: 'Command',
+					choices,
+					default: choices[0]?.id ?? 'beeper.mute',
+					allowCustom: true,
 				},
 			],
-			callback: async (event) => {
-				console.log('Hello world!', event.options.num)
+			callback: async (action) => {
+				await self.runCommand(String(action.options.command).trim())
 			},
 		},
-	})
+		refresh: {
+			name: 'Refresh',
+			options: [],
+			callback: async () => {
+				await self.poll()
+			},
+		},
+	}
 }
