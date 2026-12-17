@@ -4,7 +4,7 @@
 	"name": "networkupstools-nut",
 	"shortname": "nut",
 	"description": "Monitor and control UPS devices through a Network UPS Tools Server (NUT)",
-	"version": "1.0.0",
+	"version": "0.0.0",
 	"license": "MIT",
 	"repository": "git+https://github.com/bitfocus/companion-module-networkupstools-nut.git",
 	"bugs": "https://github.com/bitfocus/companion-module-networkupstools-nut/issues",

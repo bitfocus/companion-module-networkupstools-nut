@@ -16,7 +16,7 @@ module.exports.getConfigFields = () => [
 		label: 'NUT server IP or hostname',
 		width: 8,
 		default: '',
-		regex: Regex.IP,
+		regex: Regex.HOSTNAME,
 	},
 	{
 		type: 'number',

@@ -57,12 +57,15 @@ class NutInstance extends InstanceBase {
 
 		client.on('connect', () => this.onConnected(client))
 		client.on('error', (err) => {
-			this.log('error', `NUT connection error: ${err.message}`)
+			this.log('debug', `NUT connection error: ${err.message}`)
 			this.updateStatus(InstanceStatus.ConnectionFailure, err.message)
 		})
 		client.on('close', () => {
 			if (this.client !== client) return
 			this.stopPolling()
+			this.vars = {} //clear vars so we dont hold crusty data
+			this.updateVariables()
+			this.checkFeedbacks()
 			this.setVariableValues({ status_text: 'Disconnected' })
 			this.client = null
 			this.reconnectTimer = setTimeout(() => this.connect(), RECONNECT_DELAY)
