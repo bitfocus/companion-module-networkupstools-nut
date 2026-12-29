@@ -1,14 +1,12 @@
 const { Regex } = require('@companion-module/base')
 
-
 module.exports.getConfigFields = () => [
 	{
 		type: 'static-text',
 		id: 'info',
 		label: 'Information',
 		width: 12,
-		value:
-			'Connects to a NUT server and polls UPS Status.',
+		value: 'Connects to a NUT server and polls UPS Status.',
 	},
 	{
 		type: 'textinput',
