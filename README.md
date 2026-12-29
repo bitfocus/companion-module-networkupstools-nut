@@ -7,7 +7,7 @@ See [HELP.md](./companion/HELP.md) for documentation.
 ## Building
 
 ```
-npm install
-npm run package 
+yarn install
+yarn package
 ```
 

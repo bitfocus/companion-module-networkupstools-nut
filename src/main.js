@@ -1,10 +1,11 @@
 const { InstanceBase, runEntrypoint, InstanceStatus } = require('@companion-module/base')
-const { NutClient } = require('./src/nut')
-const { getConfigFields } = require('./src/config')
-const { getActions } = require('./src/actions')
-const { getFeedbacks } = require('./src/feedbacks')
-const { getPresets } = require('./src/presets')
-const variables = require('./src/variables')
+const { NutClient } = require('./nut')
+const { getConfigFields } = require('./config')
+const { getActions } = require('./actions')
+const { getFeedbacks } = require('./feedbacks')
+const { getPresets } = require('./presets')
+const variables = require('./variables')
+const UpgradeScripts = require('./upgrades')
 
 const RECONNECT_DELAY = 5000
 //default... not changable rn
@@ -22,6 +23,9 @@ class NutInstance extends InstanceBase {
 		this.vars = {}
 		this.varSignature = null
 		this.commands = []
+		this.commandsLoaded = false
+		this.commandsError = null
+		this.pollError = null
 		this.upsName = ''
 		this.loggedIn = false
 
@@ -76,8 +80,9 @@ class NutInstance extends InstanceBase {
 
 	async onConnected(client) {
 		try {
-			if (this.config.ups) {
-				this.upsName = this.config.ups.trim()
+			const ups = (this.config.ups || '').trim()
+			if (ups) {
+				this.upsName = ups
 			} else {
 				const list = await client.listUps()
 				if (list.length === 0) throw new Error('No UPS found on the NUT')
@@ -95,12 +100,13 @@ class NutInstance extends InstanceBase {
 				}
 			}
 
-			this.commands = await client.listCommands(this.upsName).catch(() => [])
-			this.updateDefinitions()
-
+			// the first successful poll also loads the command list
+			this.commandsLoaded = false
 			await this.poll()
+			if (this.client !== client) return
 			this.startPolling()
 		} catch (err) {
+			if (client.destroyed) return // closed by teardown(), the status is no longer ours to set
 			const unknown = err.message === 'UNKNOWN-UPS'
 			this.updateStatus(
 				unknown ? InstanceStatus.BadConfig : InstanceStatus.ConnectionFailure,
@@ -111,29 +117,56 @@ class NutInstance extends InstanceBase {
 	}
 
 	async poll() {
-		if (!this.client || this.polling) return
+		const client = this.client
+		if (!client || !this.upsName || this.polling) return
 		this.polling = true
 		try {
-			this.vars = await this.client.listVars(this.upsName)
+			const vars = await client.listVars(this.upsName)
+			if (this.client !== client) return
+			this.vars = vars
+			this.pollError = null
 			this.updateVariables()
 			this.checkFeedbacks()
 			this.updateStatus(InstanceStatus.Ok)
+
+			if (!this.commandsLoaded) await this.loadCommands(client)
 		} catch (err) {
+			if (this.client !== client) return
 			if (err.message === 'UNKNOWN-UPS') {
 				this.updateStatus(InstanceStatus.BadConfig, `UPS "${this.upsName}" not found`)
 			} else if (err.message === 'DATA-STALE' || err.message === 'DRIVER-NOT-CONNECTED') {
 				this.updateStatus(InstanceStatus.UnknownWarning, `NUT driver: ${err.message}`)
 			} else {
-				this.log('debug', `Poll failed: ${err.message}`)
+				// only log a change, this can repeat on every poll
+				if (this.pollError !== err.message) this.log('warn', `Poll failed: ${err.message}`)
+				this.pollError = err.message
+				this.updateStatus(InstanceStatus.UnknownWarning, `Could not read UPS data: ${err.message}`)
 			}
 		} finally {
 			this.polling = false
 		}
 	}
 
+	// Retried by every successful poll until it works, as the UPS driver may not be ready when we connect
+	async loadCommands(client) {
+		try {
+			const commands = await client.listCommands(this.upsName)
+			if (this.client !== client) return
+			this.commands = commands
+			this.commandsLoaded = true
+			this.commandsError = null
+			this.updateDefinitions()
+		} catch (err) {
+			if (this.client !== client) return
+			if (this.commandsError !== err.message) this.log('warn', `Could not load the UPS commands: ${err.message}`)
+			this.commandsError = err.message
+		}
+	}
+
 	async runCommand(command) {
 		if (!command) return
-		if (!this.client) {
+		const client = this.client
+		if (!client) {
 			this.log('warn', `no ups connection - cannot run ${command}`)
 			return
 		}
@@ -142,9 +175,11 @@ class NutInstance extends InstanceBase {
 			return
 		}
 		try {
-			await this.client.instantCommand(this.upsName, command)
+			await client.instantCommand(this.upsName, command)
 			this.log('info', `Ran UPS command ${command}`)
-			setTimeout(() => this.poll(), 500)
+			if (this.client !== client) return
+			clearTimeout(this.refreshTimer)
+			this.refreshTimer = setTimeout(() => this.poll(), 500)
 		} catch (err) {
 			this.log('error', `UPS command ${command} failed: ${err.message}`)
 		}
@@ -165,6 +200,8 @@ class NutInstance extends InstanceBase {
 
 	teardown() {
 		this.stopPolling()
+		clearTimeout(this.refreshTimer)
+		this.refreshTimer = null
 		if (this.reconnectTimer) {
 			clearTimeout(this.reconnectTimer)
 			this.reconnectTimer = null
@@ -179,4 +216,4 @@ class NutInstance extends InstanceBase {
 
 Object.assign(NutInstance.prototype, variables)
 
-runEntrypoint(NutInstance, [])
+runEntrypoint(NutInstance, UpgradeScripts)

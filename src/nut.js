@@ -22,6 +22,7 @@ class NutClient extends EventEmitter {
 		this.buffer = ''
 		this.queue = []
 		this.timer = null
+		this.destroyed = false
 	}
 
 	connect() {
@@ -42,6 +43,7 @@ class NutClient extends EventEmitter {
 	}
 
 	destroy() {
+		this.destroyed = true
 		if (this.socket) {
 			this.socket.removeAllListeners('data')
 			this.socket.destroy()
