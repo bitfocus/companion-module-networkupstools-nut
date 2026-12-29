@@ -4,8 +4,7 @@ module.exports.getActions = (self) => {
 	return {
 		instant_command: {
 			name: 'Run UPS command',
-			description:
-				'Requires a NUT user with instcmds permission.',
+			description: 'Requires a NUT user with instcmds permission.',
 			options: [
 				{
 					type: 'dropdown',

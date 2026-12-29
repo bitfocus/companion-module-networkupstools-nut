@@ -19,10 +19,7 @@ module.exports = {
 
 		if (signature !== self.varSignature) {
 			self.varSignature = signature
-			self.setVariableDefinitions([
-				...DERIVED,
-				...names.map((n) => ({ variableId: toId(n), name: n })),
-			])
+			self.setVariableDefinitions([...DERIVED, ...names.map((n) => ({ variableId: toId(n), name: n }))])
 		}
 
 		const v = self.vars

@@ -10,4 +10,3 @@ See [HELP.md](./companion/HELP.md) for documentation.
 yarn install
 yarn package
 ```
-
