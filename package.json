@@ -1,6 +1,6 @@
 {
 	"name": "networkupstools-nut",
-	"version": "1.0.1",
+	"version": "1.0.2",
 	"main": "src/main.js",
 	"type": "commonjs",
 	"scripts": {
